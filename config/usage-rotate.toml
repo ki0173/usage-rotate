@@ -1,0 +1,6 @@
+# Optional overrides for bin/usage-rotate.
+# USAGE_* environment variables take precedence over these values.
+
+[rotate]
+retention_months = 6
+compress = "gzip"
