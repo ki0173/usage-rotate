@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ROOT_DIR=$(cd -- "$SCRIPT_DIR/.." && pwd)
+
+# shellcheck source=../lib/rotate.sh
+. "$ROOT_DIR/lib/rotate.sh"
+
+CONFIG_FILE="$ROOT_DIR/config/usage-rotate.toml"
+COMMAND=""
+
+usage() {
+  cat <<'EOF'
+usage: usage-rotate <command> [--config FILE]
+
+commands:
+  rotate   archive closed monthly logs as .gz
+  list     show open logs and archived months
+  prune    drop archives past retention_months
+  config   print effective settings
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --config)
+      if [ "$#" -lt 2 ]; then
+        die "missing value for --config" 2
+      fi
+      CONFIG_FILE="$2"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    rotate|list|prune|config)
+      COMMAND="$1"
+      shift
+      ;;
+    *)
+      die "unknown argument: $1" 2
+      ;;
+  esac
+done
+
+if [ -z "$COMMAND" ]; then
+  usage >&2
+  exit 2
+fi
+
+load_config "$CONFIG_FILE"
+current=$(now_month)
+
+case "$COMMAND" in
+  rotate)
+    archived=$(rotate_all "$current")
+    printf 'archived %s log(s)\n' "$archived"
+    ;;
+  prune)
+    removed=$(prune_archives)
+    printf 'pruned %s archive(s)\n' "$removed"
+    ;;
+  list)
+    list_state
+    ;;
+  config)
+    printf 'log_dir=%s\n' "$USAGE_LOG_DIR"
+    printf 'archive_dir=%s\n' "$USAGE_ARCHIVE_DIR"
+    printf 'retention_months=%s\n' "$USAGE_RETENTION_MONTHS"
+    printf 'compress=%s\n' "$USAGE_COMPRESS"
+    ;;
+esac
